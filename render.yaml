@@ -1,0 +1,23 @@
+# Blueprint Render untuk Raport Online (Render Free + Supabase Free).
+# Render -> New + -> Blueprint -> pilih repo ini. Isi nilai rahasia saat diminta.
+services:
+  - type: web
+    name: raport-online
+    runtime: node
+    plan: free
+    region: singapore          # tidak bisa diubah setelah dibuat
+    branch: main
+    buildCommand: npm install
+    startCommand: npm start
+    healthCheckPath: /api/health
+    autoDeployTrigger: commit  # setiap git push ke main = deploy otomatis
+    envVars:
+      - key: TRUST_PROXY
+        value: render
+      # Nilai rahasia: TIDAK ditulis di sini, diisi di dashboard Render
+      - key: SUPABASE_URL
+        sync: false
+      - key: SUPABASE_SERVICE_KEY
+        sync: false
+      - key: ADMIN_PASSWORD
+        sync: false

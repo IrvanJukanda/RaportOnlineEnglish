@@ -1,0 +1,14 @@
+{
+  "name": "raport-online-english",
+  "version": "1.0.0",
+  "description": "Web app raport online les bahasa Inggris (admin & siswa)",
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js",
+    "upload-data": "node tools/upload-to-supabase.js"
+  },
+  "engines": {
+    "node": "22.x"
+  },
+  "license": "MIT"
+}

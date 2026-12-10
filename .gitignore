@@ -1,0 +1,22 @@
+# Dependensi
+node_modules/
+
+# Data lokal: database, password siswa, foto (JANGAN di-upload)
+data/
+
+# Rahasia & catatan akun
+.env
+.env.*
+DataAccount*.txt
+*.secret
+*.key
+
+# Pengaturan editor / alat bantu
+.claude/
+.vscode/
+
+# Lain-lain
+*.log
+*.tmp
+.DS_Store
+Thumbs.db

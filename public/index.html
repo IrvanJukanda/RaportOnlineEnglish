@@ -1,0 +1,151 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#ffffff">
+  <title>Raport Online — English Course</title>
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>📘</text></svg>">
+  <link rel="stylesheet" href="/css/style.css">
+</head>
+<body>
+  <div class="blob-bg"><span></span><span></span><span></span></div>
+
+  <header class="topbar">
+    <div class="container">
+      <div class="brand">
+        <div class="logo">📘</div>
+        <div style="min-width:0"><div class="name" id="schoolName">English Course</div><small>Raport Online Siswa</small></div>
+      </div>
+      <button id="logoutBtn" class="btn btn-ghost btn-sm hidden">Keluar</button>
+    </div>
+  </header>
+
+  <!-- Login -->
+  <section id="loginView" class="auth-wrap">
+    <div class="card auth-card">
+      <div class="auth-hero">
+        <div class="emoji" data-hero-logo>🎓</div>
+        <h1>Hello, Student! 👋</h1>
+        <p class="muted">Masukkan NIS dan password untuk melihat raport bahasa Inggris kamu.</p>
+      </div>
+      <form id="loginForm" autocomplete="off">
+        <div id="loginErr" class="alert alert-error hidden"></div>
+        <div class="field">
+          <label for="nis">Nomor Induk Siswa (NIS)</label>
+          <input class="input" id="nis" placeholder="contoh: EN001" required autocapitalize="characters">
+        </div>
+        <div class="field">
+          <label for="password">Password</label>
+          <div class="pw-wrap">
+            <input class="input" id="password" type="password" placeholder="Masukkan password" required autocomplete="current-password">
+            <button type="button" class="pw-toggle" data-target="password" aria-label="Tampilkan password">👁️</button>
+          </div>
+        </div>
+        <button class="btn btn-block" type="submit">Lihat Raport ✨</button>
+      </form>
+      <div class="divider"><span>atau</span></div>
+      <a href="/admin" class="btn btn-ghost btn-block">👩‍🏫 Login Admin / Guru</a>
+    </div>
+  </section>
+
+  <!-- Report -->
+  <main id="reportView" class="hidden">
+    <div class="container">
+      <div class="profile" id="profile"></div>
+      <div style="display:flex;align-items:center;justify-content:space-between;gap:10px" class="no-print">
+        <div class="tabs" id="tabs"></div>
+        <button class="btn btn-sun btn-sm" onclick="window.print()" style="margin-top:14px">🖨️ <span class="hide-sm">Cetak</span></button>
+      </div>
+      <div id="report"></div>
+    </div>
+  </main>
+
+  <script src="/js/common.js"></script>
+  <script>
+    bindPasswordToggles();
+    const $ = (s) => document.querySelector(s);
+    let state = null, current = 0;
+
+    loadBranding();
+
+    async function login(nis, password) {
+      const res = await fetch('/api/report', {
+        method: 'POST', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ nis, password }),
+      });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error || 'Gagal masuk');
+      return data;
+    }
+
+    $('#loginForm').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const btn = e.target.querySelector('button');
+      btn.disabled = true; $('#loginErr').classList.add('hidden');
+      try {
+        const nis = $('#nis').value.trim(), password = $('#password').value;
+        state = await login(nis, password);
+        sessionStorage.setItem('raport_state', JSON.stringify(state));
+        show();
+      } catch (err) {
+        $('#loginErr').textContent = err.message; $('#loginErr').classList.remove('hidden');
+      } finally { btn.disabled = false; }
+    });
+
+    $('#logoutBtn').addEventListener('click', () => {
+      sessionStorage.removeItem('raport_state'); state = null;
+      $('#reportView').classList.add('hidden'); $('#logoutBtn').classList.add('hidden');
+      $('#loginView').classList.remove('hidden'); $('#password').value = '';
+    });
+
+    function show() {
+      const s = state.student;
+      s.reports.sort((a, b) => String(a.date).localeCompare(String(b.date)));
+      current = s.reports.length - 1;
+      $('#loginView').classList.add('hidden');
+      $('#reportView').classList.remove('hidden');
+      $('#logoutBtn').classList.remove('hidden');
+      $('#profile').innerHTML = `
+        <div class="avatar">${esc(initials(s.name))}</div>
+        <div style="position:relative;z-index:1;min-width:0">
+          <div class="small" style="opacity:.85;font-weight:600">Student Progress Report</div>
+          <h2>${esc(s.name)}</h2>
+          <div class="chips">
+            <span class="chip">🆔 ${esc(s.nis)}</span>
+            ${(s.fields || []).filter((f) => f.value).map((f) => {
+              const k = f.name.toLowerCase();
+              return k === 'level' ? `<span class="chip">⭐ ${esc(f.value)}</span>`
+                : k === 'kelas' ? `<span class="chip">🏫 ${esc(f.value)}</span>`
+                : `<span class="chip">${esc(f.name)}: ${esc(f.value)}</span>`;
+            }).join('')}
+            ${s.teacher ? (s.teacherId
+              ? `<a class="chip chip-link" href="/guru?id=${encodeURIComponent(s.teacherId)}" title="Lihat profil guru">${avatarHtml(s.teacher, s.teacherPhoto, 20)}${esc(s.teacher)}</a>`
+              : `<span class="chip">👩‍🏫 ${esc(s.teacher)}</span>`) : ''}
+          </div>
+        </div>`;
+      renderTabs(); renderCurrent();
+    }
+
+    function renderTabs() {
+      const r = state.student.reports;
+      $('#tabs').innerHTML = r.map((x, i) => `<button class="tab ${i === current ? 'active' : ''}" data-i="${i}">${esc(x.period)}</button>`).join('');
+      $('#tabs').querySelectorAll('.tab').forEach((b) => b.addEventListener('click', () => {
+        current = Number(b.dataset.i); renderTabs(); renderCurrent();
+      }));
+      const active = $('#tabs .tab.active');
+      if (active) active.scrollIntoView({ inline: 'center', block: 'nearest' });
+    }
+
+    function renderCurrent() {
+      const el = $('#report');
+      el.innerHTML = renderReport(state.student, state.student.reports[current], state.settings);
+      animateBars(el);
+    }
+
+    // Pulihkan sesi saat halaman dimuat ulang
+    const saved = sessionStorage.getItem('raport_state');
+    if (saved) { try { state = JSON.parse(saved); show(); } catch { sessionStorage.removeItem('raport_state'); } }
+  </script>
+</body>
+</html>

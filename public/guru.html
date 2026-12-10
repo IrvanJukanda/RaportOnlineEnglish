@@ -1,0 +1,77 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#ffffff">
+  <title>Profil Guru — English Course</title>
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>👩‍🏫</text></svg>">
+  <link rel="stylesheet" href="/css/style.css">
+</head>
+<body>
+  <div class="blob-bg"><span></span><span></span><span></span></div>
+
+  <header class="topbar">
+    <div class="container">
+      <div class="brand">
+        <div class="logo">📘</div>
+        <div style="min-width:0"><div class="name" id="schoolName">English Course</div><small>Profil Guru</small></div>
+      </div>
+      <a href="/" class="btn btn-ghost btn-sm" id="backBtn">← Kembali</a>
+    </div>
+  </header>
+
+  <main>
+    <div class="container">
+      <div id="content"><div class="card empty"><div class="e">⏳</div><b>Memuat profil...</b></div></div>
+    </div>
+  </main>
+
+  <script src="/js/common.js"></script>
+  <script>
+    loadBranding();
+    const $ = (s) => document.querySelector(s);
+    const id = new URLSearchParams(location.search).get('id') || '';
+
+    // Kembali ke halaman sebelumnya (raport) jika datang dari situs ini
+    $('#backBtn').addEventListener('click', (e) => {
+      if (document.referrer && new URL(document.referrer).origin === location.origin && history.length > 1) {
+        e.preventDefault(); history.back();
+      }
+    });
+
+    function notFound(msg) {
+      $('#content').innerHTML = `<div class="card empty" style="max-width:560px;margin:0 auto"><div class="e">🙈</div><b>${esc(msg)}</b>
+        <p class="small" style="margin-top:6px">Mungkin akun guru sudah tidak aktif.</p></div>`;
+    }
+
+    if (!/^[a-f0-9]+$/.test(id)) notFound('Profil guru tidak ditemukan.');
+    else fetch('/api/teachers/' + id).then(async (r) => {
+      const d = await r.json();
+      if (!r.ok) return notFound(d.error || 'Profil guru tidak ditemukan.');
+      const t = d.teacher;
+      applyBranding(d.settings);
+      document.title = `${t.name} — Profil Guru`;
+      $('#content').innerHTML = `
+        <div class="card tp-card">
+          <div class="tp-cover"></div>
+          <div class="tp-body">
+            ${avatarHtml(t.name, t.photo, 128)}
+            <h1>${esc(t.name)}</h1>
+            <div style="margin-top:6px"><span class="badge b-mint">👩‍🏫 English Teacher</span></div>
+            <div class="tp-stats">
+              <div><b>${t.studentCount}</b><span>Siswa</span></div>
+              <div><b>${t.classes.length}</b><span>Kelas</span></div>
+              <div><b>${t.levels.length}</b><span>Level</span></div>
+            </div>
+            ${t.classes.length || t.levels.length ? `<div class="tp-tags">
+              ${t.classes.map((c) => `<span class="badge b-orange">🏫 ${esc(c)}</span>`).join('')}
+              ${t.levels.map((l) => `<span class="badge b-grape">⭐ ${esc(l)}</span>`).join('')}
+            </div>` : ''}
+            <div class="tp-bio">${t.bio ? `<b style="display:block;margin-bottom:4px">💬 Tentang Saya</b>${esc(t.bio)}` : '<span class="muted">Guru ini belum menulis bio.</span>'}</div>
+          </div>
+        </div>`;
+    }).catch(() => notFound('Gagal memuat profil. Periksa koneksi Anda.'));
+  </script>
+</body>
+</html>
