@@ -257,6 +257,44 @@ function publicStudent({ passwordHash, passwordView, ...rest }) {
 }
 const publicTeacher = ({ passwordHash, ...rest }) => rest;
 
+// ---------- Skala nilai ----------
+// { default: [{ letter, min, label }], rules: [{ field, value, scale: [...] }] }
+// Skala khusus dipakai untuk siswa yang kategori `field` berisi `value` (aturan pertama yang cocok).
+function cleanScale(rows, where) {
+  if (!Array.isArray(rows) || rows.length < 2) return { error: `${where}: minimal 2 predikat.` };
+  if (rows.length > 10) return { error: `${where}: maksimal 10 predikat.` };
+  const out = [];
+  for (const r of rows) {
+    const letter = str(r?.letter, 5), label = str(r?.label, 40);
+    const min = Number(r?.min);
+    if (!letter) return { error: `${where}: huruf predikat wajib diisi.` };
+    if (!Number.isFinite(min) || min < 0 || min > 100) return { error: `${where}: nilai minimal "${letter}" harus 0-100.` };
+    out.push({ letter, min: Math.round(min * 10) / 10, label });
+  }
+  out.sort((a, b) => b.min - a.min);
+  const letters = new Set(out.map((r) => r.letter.toLowerCase()));
+  if (letters.size !== out.length) return { error: `${where}: huruf predikat tidak boleh sama.` };
+  if (new Set(out.map((r) => r.min)).size !== out.length) return { error: `${where}: nilai minimal tidak boleh sama.` };
+  out[out.length - 1].min = 0; // predikat terendah selalu mulai dari 0
+  return { value: out };
+}
+function cleanGradeScales(b) {
+  const def = cleanScale(b?.default, 'Skala umum');
+  if (def.error) return def;
+  const rules = [], seen = new Set();
+  for (const r of Array.isArray(b?.rules) ? b.rules.slice(0, 30) : []) {
+    const field = str(r?.field, 30), value = str(r?.value, 100);
+    if (!field || !value) return { error: 'Skala khusus: kategori dan isinya wajib dipilih.' };
+    const key = field.toLowerCase() + '\u0000' + value.toLowerCase();
+    if (seen.has(key)) return { error: `Skala khusus untuk ${field} = ${value} ada lebih dari satu.` };
+    seen.add(key);
+    const sc = cleanScale(r.scale, `Skala ${field} = ${value}`);
+    if (sc.error) return sc;
+    rules.push({ field, value, scale: sc.value });
+  }
+  return { value: { default: def.value, rules } };
+}
+
 // ---------- Password admin ----------
 // Default dari env ADMIN_PASSWORD. Setelah diganti lewat panel admin, hash-nya disimpan di database (db.admin)
 // dan dipakai menggantikan env. Lupa password? Jalankan server sekali dengan env ADMIN_PASSWORD_RESET=1.
@@ -512,6 +550,14 @@ async function api(req, res, url) {
     if (!names.length) return send(res, 400, { error: 'Minimal harus ada 1 keterampilan.' });
     db.settings.skills = names; await saveDb();
     return send(res, 200, { skills: names });
+  }
+
+  // ----- Skala nilai / predikat (admin + guru) -----
+  if (p === '/api/admin/grade-scales' && m === 'PUT') {
+    const result = cleanGradeScales(await readBody(req));
+    if (result.error) return send(res, 400, { error: result.error });
+    db.settings.gradeScales = result.value; await saveDb();
+    return send(res, 200, db.settings);
   }
 
   // ----- Daftar kategori default untuk akun siswa baru (admin + guru) -----

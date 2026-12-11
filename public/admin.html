@@ -6,7 +6,7 @@
   <meta name="theme-color" content="#ffffff">
   <meta name="robots" content="noindex">
   <title>Admin & Guru — Raport Online English Course</title>
-  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🛠️</text></svg>">
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Crect width='24' height='24' rx='6' fill='%233d7bfd'/%3E%3Cpath d='M6 6.5A1.5 1.5 0 017.5 5H18v11H7.5A1.5 1.5 0 006 17.5z' fill='%23fff'/%3E%3Cpath d='M6 17.5A1.5 1.5 0 017.5 16H18v3H7.5A1.5 1.5 0 016 17.5z' fill='%23fff' opacity='.5'/%3E%3C/svg%3E">
   <link rel="stylesheet" href="/css/style.css">
 </head>
 <body>
@@ -15,12 +15,12 @@
   <header class="topbar">
     <div class="container">
       <div class="brand">
-        <div class="logo">📘</div>
+        <div class="logo"><i data-ic="book"></i></div>
         <div style="min-width:0"><div class="name" id="schoolName">English Course</div><small id="panelLabel">Panel Admin & Guru</small></div>
       </div>
       <div id="topActions" class="hidden" style="display:flex;gap:8px;align-items:center">
         <div class="user-chip" id="userChip"><span id="meAvatar"></span><span class="uname" id="meName"></span><span class="badge" id="meRole"></span></div>
-        <button class="icon-btn hidden" id="settingsBtn" title="Pengaturan">⚙️</button>
+        <button class="icon-btn hidden" id="settingsBtn" title="Pengaturan"><i data-ic="gear"></i></button>
         <button class="btn btn-ghost btn-sm" id="logoutBtn">Keluar</button>
       </div>
     </div>
@@ -30,7 +30,7 @@
   <section id="loginView" class="auth-wrap">
     <div class="card auth-card">
       <div class="auth-hero">
-        <div class="emoji" data-hero-logo>👩‍🏫</div>
+        <div class="emoji" data-hero-logo><i data-ic="teacher"></i></div>
         <h1>Login Admin / Guru</h1>
         <p class="muted">Kelola akun siswa dan nilai raport bahasa Inggris.</p>
       </div>
@@ -44,13 +44,13 @@
           <label for="password">Password</label>
           <div class="pw-wrap">
             <input class="input" id="password" type="password" placeholder="Masukkan password" required autocomplete="current-password">
-            <button type="button" class="pw-toggle" aria-label="Tampilkan password">👁️</button>
+            <button type="button" class="pw-toggle" aria-label="Tampilkan password"><i data-ic="eye"></i></button>
           </div>
         </div>
-        <button class="btn btn-block" type="submit">Masuk 🚀</button>
+        <button class="btn btn-block" type="submit">Masuk <i data-ic="login"></i></button>
       </form>
       <div class="divider"><span>atau</span></div>
-      <a href="/" class="btn btn-ghost btn-block">🎓 Login Siswa</a>
+      <a href="/" class="btn btn-ghost btn-block"><i data-ic="cap"></i> Login Siswa</a>
     </div>
   </section>
 
@@ -60,34 +60,42 @@
       <div class="welcome">
         <span id="welcomeAvatar"></span>
         <div class="txt">
-          <h1 id="welcome">Selamat datang! ☀️</h1>
+          <h1 id="welcome">Selamat datang! <i data-ic="sun"></i></h1>
           <p class="muted">Ringkasan data raport les bahasa Inggris.</p>
         </div>
-        <button class="btn btn-ghost btn-sm hidden" id="profileBtn">👤 Edit Profil</button>
-        <button class="btn btn-ghost btn-sm hidden" id="adminPwBtn">🔑 Ganti Password</button>
+        <button class="btn btn-ghost btn-sm hidden" id="profileBtn"><i data-ic="user"></i> Edit Profil</button>
+        <button class="btn btn-ghost btn-sm hidden" id="adminPwBtn"><i data-ic="key"></i> Ganti Password</button>
       </div>
       <div class="stats" id="stats"></div>
 
       <div class="seg hidden" id="seg">
-        <button class="active" data-tab="students">🎓 Akun Siswa</button>
-        <button data-tab="teachers">👩‍🏫 Akun Guru</button>
+        <button class="active" data-tab="students"><i data-ic="cap"></i> Akun Siswa</button>
+        <button data-tab="teachers"><i data-ic="teacher"></i> Akun Guru</button>
+      </div>
+
+      <!-- Pengaturan penilaian (baris tersendiri) -->
+      <div class="card setup-bar" id="setupCard">
+        <div class="setup-title"><i data-ic="gear"></i><div><b>Pengaturan Penilaian</b><small>Atur keterampilan, kategori siswa, dan skala nilai</small></div></div>
+        <div class="setup-btns">
+          <button class="setup-btn" id="skillsBtn"><span class="sb-ic" style="background:var(--grape-soft)"><i data-ic="puzzle"></i></span><span><b>Keterampilan</b><small>Listening, Speaking, dll</small></span></button>
+          <button class="setup-btn" id="fieldsBtn"><span class="sb-ic" style="background:var(--orange-soft)"><i data-ic="tag"></i></span><span><b>Kategori</b><small>Level, Kelas, dll</small></span></button>
+          <button class="setup-btn" id="scaleBtn"><span class="sb-ic" style="background:var(--sun-soft)"><i data-ic="trophy"></i></span><span><b>Skala Nilai</b><small>Predikat A, B, C...</small></span></button>
+        </div>
       </div>
 
       <!-- Siswa -->
       <div class="card" id="studentsCard">
         <div class="card-head">
-          <h2>🎓 Akun & Data Siswa</h2>
+          <h2><i data-ic="cap"></i> Akun & Data Siswa</h2>
           <div style="display:flex;gap:8px;flex-wrap:wrap">
-            <button class="btn btn-ghost btn-sm" id="pdfBtn">📥 Download PDF</button>
-            <button class="btn btn-ghost btn-sm" id="excelBtn">📊 Excel</button>
-            <button class="btn btn-ghost btn-sm" id="skillsBtn">🧩 Keterampilan</button>
-            <button class="btn btn-ghost btn-sm" id="fieldsBtn">🏷️ Kategori</button>
-            <button class="btn btn-sm" id="addStudentBtn">＋ Tambah Siswa</button>
+            <button class="btn btn-ghost btn-sm" id="pdfBtn"><i data-ic="download"></i> Download PDF</button>
+            <button class="btn btn-ghost btn-sm" id="excelBtn"><i data-ic="sheet"></i> Excel</button>
+            <button class="btn btn-sm" id="addStudentBtn"><i data-ic="plus"></i> Tambah Siswa</button>
           </div>
         </div>
         <div class="toolbar" style="margin-bottom:14px">
-          <input class="input" id="search" placeholder="🔍 Cari nama atau NIS...">
-          <button type="button" class="btn btn-ghost filter-btn" id="filterBtn">⚙️ Filter <span class="filter-count hidden" id="filterCount"></span></button>
+          <div class="search-wrap"><i data-ic="search"></i><input class="input" id="search" placeholder="Cari nama atau NIS..."></div>
+          <button type="button" class="btn btn-ghost filter-btn" id="filterBtn"><i data-ic="filter"></i> Filter <span class="filter-count hidden" id="filterCount"></span></button>
         </div>
         <div class="active-filters" id="activeFilters"></div>
         <p class="small muted" id="resultInfo" style="margin:-4px 0 10px"></p>
@@ -97,8 +105,8 @@
       <!-- Guru (admin saja) -->
       <div class="card hidden" id="teachersCard">
         <div class="card-head">
-          <h2>👩‍🏫 Akun Guru</h2>
-          <button class="btn btn-sm" id="addTeacherBtn">＋ Tambah Guru</button>
+          <h2><i data-ic="teacher"></i> Akun Guru</h2>
+          <button class="btn btn-sm" id="addTeacherBtn"><i data-ic="plus"></i> Tambah Guru</button>
         </div>
         <p class="small muted" style="margin:-6px 0 14px">Guru dapat membuat akun siswa, mengisi data siswa, dan mengedit nilai raport.</p>
         <div class="list" id="teacherList"></div>
@@ -108,6 +116,7 @@
 
   <div id="modalRoot"></div>
 
+  <script src="/js/icons.js"></script>
   <script src="/js/common.js"></script>
   <script src="/js/export-pdf.js"></script>
   <script src="/js/excel.js"></script>

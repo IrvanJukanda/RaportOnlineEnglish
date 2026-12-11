@@ -47,7 +47,7 @@ function buildWorkbook() {
       const score = (n) => { const k = r.skills.find((x) => norm(x.name) === norm(n)); return k ? Number(k.score) : ''; };
       const avg = average(r.skills);
       rRows.push([s.nis, s.name, r.period, r.date || '', ...skillNames.map(score), Number(r.attendance) || 0,
-        Math.round(avg * 10) / 10, grade(avg).letter, r.notes || '', r.updatedBy || '']);
+        Math.round(avg * 10) / 10, grade(avg, s).letter, r.notes || '', r.updatedBy || '']);
     }
   }
 
@@ -174,41 +174,41 @@ function parseWorkbook(wb) {
 function importSummary(r) {
   const item = (icon, label, n) => `<div class="imp-stat"><span>${icon}</span><b>${n}</b><small>${label}</small></div>`;
   return `<div class="imp-grid">
-    ${item('🆕', 'Siswa baru', r.newStudents)}${item('✏️', 'Siswa diperbarui', r.updatedStudents)}
-    ${item('📗', 'Raport baru', r.newReports)}${item('🔁', 'Raport diperbarui', r.updatedReports)}
+    ${item(ico('userplus'), 'Siswa baru', r.newStudents)}${item(ico('pencil'), 'Siswa diperbarui', r.updatedStudents)}
+    ${item(ico('note'), 'Raport baru', r.newReports)}${item(ico('refresh'), 'Raport diperbarui', r.updatedReports)}
   </div>`;
 }
 const issueList = (list) => list.length
-  ? `<details class="imp-issues" ${list.length <= 5 ? 'open' : ''}><summary>⚠️ ${list.length} catatan / baris dilewati</summary><ul>${list.map((x) => `<li>${esc(x)}</li>`).join('')}</ul></details>`
+  ? `<details class="imp-issues" ${list.length <= 5 ? 'open' : ''}><summary>${ico('warning')} ${list.length} catatan / baris dilewati</summary><ul>${list.map((x) => `<li>${esc(x)}</li>`).join('')}</ul></details>`
   : '';
 
 function excelModal() {
   openModal({
-    title: '📊 Excel: Export & Import',
+    title: ico('sheet') + ' Excel: Export & Import',
     body: `<div class="alert alert-error hidden"></div>
       <div class="imp-box">
-        <h4>📤 Export ke Excel</h4>
+        <h4>${ico('upload')} Export ke Excel</h4>
         <p class="small muted">Semua siswa (${students.length}), semua kategori, dan nilai semua periode dalam 1 file .xlsx.
           Simpan file ini sebagai <b>backup</b>. Password tidak ikut diekspor.</p>
-        <button class="btn" id="xlExport">📥 Download Excel</button>
+        <button class="btn" id="xlExport">${ico('download')} Download Excel</button>
       </div>
       <div class="imp-box">
-        <h4>📥 Import dari Excel</h4>
+        <h4>${ico('download')} Import dari Excel</h4>
         <p class="small muted">Upload file hasil export (boleh sudah diedit). Data dicocokkan lewat <b>NIS</b> dan <b>Periode</b>;
           siswa/nilai yang tidak ada di file <b>tidak dihapus</b>. Anda akan melihat ringkasan dulu sebelum disimpan.</p>
-        <label class="btn btn-ghost file-btn">📂 Pilih File Excel<input type="file" id="xlFile" accept=".xlsx,.xls,.ods,.csv" hidden></label>
+        <label class="btn btn-ghost file-btn">${ico('folder')} Pilih File Excel<input type="file" id="xlFile" accept=".xlsx,.xls,.ods,.csv" hidden></label>
         <div id="xlResult"></div>
       </div>`,
     foot: `<button class="btn btn-ghost" data-close>Tutup</button>`,
     wide: true,
     onMount: (el, close) => {
       $('#xlExport', el).addEventListener('click', async (e) => {
-        const btn = e.target; btn.disabled = true; btn.textContent = '⏳ Membuat file...';
+        const btn = e.target; btn.disabled = true; btn.innerHTML = (ico('spin') + ' Membuat file...');
         try {
           const { studentCount, reportCount } = await exportExcel();
           toast(`Excel diunduh: ${studentCount} siswa, ${reportCount} raport ✅`);
         } catch (err) { formError(el, err.message); }
-        btn.disabled = false; btn.textContent = '📥 Download Excel';
+        btn.disabled = false; btn.innerHTML = (ico('download') + ' Download Excel');
       });
 
       $('#xlFile', el).addEventListener('change', async (e) => {
@@ -216,7 +216,7 @@ function excelModal() {
         e.target.value = '';
         if (!file) return;
         const box = $('#xlResult', el);
-        box.innerHTML = `<p class="small muted" style="margin-top:12px">⏳ Membaca <b>${esc(file.name)}</b>...</p>`;
+        box.innerHTML = `<p class="small muted" style="margin-top:12px">${ico('spin')} Membaca <b>${esc(file.name)}</b>...</p>`;
         try {
           if (file.size > 10 * 1024 * 1024) throw new Error('Ukuran file maksimal 10 MB.');
           await loadXlsx();
@@ -231,22 +231,22 @@ function excelModal() {
               ${importSummary(preview)}
               ${issueList(issues)}
               ${total ? `<p class="small muted" style="margin:10px 0">Disarankan <b>Download Excel</b> dulu sebagai cadangan sebelum menyimpan.</p>
-                <button class="btn" id="xlApply">✅ Simpan ke Aplikasi</button>`
+                <button class="btn" id="xlApply">${ico('check')} Simpan ke Aplikasi</button>`
               : '<p class="small muted" style="margin-top:10px">Tidak ada perubahan: data di file sama dengan data di aplikasi.</p>'}
             </div>`;
           $('#xlApply', box)?.addEventListener('click', async (ev) => {
-            const btn = ev.target; btn.disabled = true; btn.textContent = '⏳ Menyimpan...';
+            const btn = ev.target; btn.disabled = true; btn.innerHTML = (ico('spin') + ' Menyimpan...');
             try {
               const done = await api('/import', 'POST', { students: parsed.students, apply: true });
               await load();
               toast('Import berhasil ✅');
               const created = done.credentials.filter((c) => c.password !== '(sesuai file)');
-              box.innerHTML = `<p style="margin:14px 0 8px"><b>✅ Import selesai</b></p>${importSummary(done)}`;
+              box.innerHTML = `<p style="margin:14px 0 8px"><b>${ico('check')} Import selesai</b></p>${importSummary(done)}`;
               if (created.length) {
                 close();
                 newPasswordsModal(created);
               }
-            } catch (err) { formError(el, err.message); btn.disabled = false; btn.textContent = '✅ Simpan ke Aplikasi'; }
+            } catch (err) { formError(el, err.message); btn.disabled = false; btn.innerHTML = (ico('check') + ' Simpan ke Aplikasi'); }
           });
         } catch (err) {
           box.innerHTML = '';
@@ -260,12 +260,12 @@ function excelModal() {
 // Siswa baru dari import yang dibuatkan password acak
 function newPasswordsModal(list) {
   openModal({
-    title: '🔑 Password Siswa Baru',
+    title: (ico('key') + ' Password Siswa Baru'),
     body: `<p class="muted small" style="margin-bottom:12px">${list.length} siswa baru dibuatkan password acak. Catat atau download daftar ini, lalu berikan ke siswa.
         Password tidak bisa dilihat lagi setelah jendela ini ditutup.</p>
       <div class="table-wrap"><table class="mini-table"><thead><tr><th>NIS</th><th>Nama</th><th>Password</th></tr></thead>
       <tbody>${list.map((c) => `<tr><td>${esc(c.nis)}</td><td>${esc(c.name)}</td><td><b style="font-family:monospace">${esc(c.password)}</b></td></tr>`).join('')}</tbody></table></div>`,
-    foot: `<button class="btn btn-ghost" id="pwCopy">📋 Salin</button><button class="btn btn-ghost" id="pwXlsx">📥 Download</button><button class="btn" data-close>Selesai</button>`,
+    foot: `<button class="btn btn-ghost" id="pwCopy">${ico('copy')} Salin</button><button class="btn btn-ghost" id="pwXlsx">${ico('download')} Download</button><button class="btn" data-close>Selesai</button>`,
     onMount: (el) => {
       $('#pwCopy', el).addEventListener('click', () => {
         navigator.clipboard?.writeText(list.map((c) => `${c.nis}\t${c.name}\t${c.password}`).join('\n')).then(() => toast('Disalin ✅'), () => toast('Gagal menyalin'));

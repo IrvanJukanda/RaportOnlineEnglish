@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="theme-color" content="#ffffff">
   <title>Profil Guru — English Course</title>
-  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>👩‍🏫</text></svg>">
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Crect width='24' height='24' rx='6' fill='%233d7bfd'/%3E%3Cpath d='M6 6.5A1.5 1.5 0 017.5 5H18v11H7.5A1.5 1.5 0 006 17.5z' fill='%23fff'/%3E%3Cpath d='M6 17.5A1.5 1.5 0 017.5 16H18v3H7.5A1.5 1.5 0 016 17.5z' fill='%23fff' opacity='.5'/%3E%3C/svg%3E">
   <link rel="stylesheet" href="/css/style.css">
 </head>
 <body>
@@ -14,19 +14,20 @@
   <header class="topbar">
     <div class="container">
       <div class="brand">
-        <div class="logo">📘</div>
+        <div class="logo"><i data-ic="book"></i></div>
         <div style="min-width:0"><div class="name" id="schoolName">English Course</div><small>Profil Guru</small></div>
       </div>
-      <a href="/" class="btn btn-ghost btn-sm" id="backBtn">← Kembali</a>
+      <a href="/" class="btn btn-ghost btn-sm" id="backBtn"><i data-ic="back"></i> Kembali</a>
     </div>
   </header>
 
   <main>
     <div class="container">
-      <div id="content"><div class="card empty"><div class="e">⏳</div><b>Memuat profil...</b></div></div>
+      <div id="content"><div class="card empty"><div class="e"><i data-ic="spin"></i></div><b>Memuat profil...</b></div></div>
     </div>
   </main>
 
+  <script src="/js/icons.js"></script>
   <script src="/js/common.js"></script>
   <script>
     loadBranding();
@@ -41,7 +42,7 @@
     });
 
     function notFound(msg) {
-      $('#content').innerHTML = `<div class="card empty" style="max-width:560px;margin:0 auto"><div class="e">🙈</div><b>${esc(msg)}</b>
+      $('#content').innerHTML = `<div class="card empty" style="max-width:560px;margin:0 auto"><div class="e">${ico('eyeoff')}</div><b>${esc(msg)}</b>
         <p class="small" style="margin-top:6px">Mungkin akun guru sudah tidak aktif.</p></div>`;
     }
 
@@ -58,17 +59,17 @@
           <div class="tp-body">
             ${avatarHtml(t.name, t.photo, 128)}
             <h1>${esc(t.name)}</h1>
-            <div style="margin-top:6px"><span class="badge b-mint">👩‍🏫 English Teacher</span></div>
+            <div style="margin-top:6px"><span class="badge b-mint">${ico('teacher')} English Teacher</span></div>
             <div class="tp-stats">
               <div><b>${t.studentCount}</b><span>Siswa</span></div>
               <div><b>${t.classes.length}</b><span>Kelas</span></div>
               <div><b>${t.levels.length}</b><span>Level</span></div>
             </div>
             ${t.classes.length || t.levels.length ? `<div class="tp-tags">
-              ${t.classes.map((c) => `<span class="badge b-orange">🏫 ${esc(c)}</span>`).join('')}
-              ${t.levels.map((l) => `<span class="badge b-grape">⭐ ${esc(l)}</span>`).join('')}
+              ${t.classes.map((c) => `<span class="badge b-orange">${ico('school')} ${esc(c)}</span>`).join('')}
+              ${t.levels.map((l) => `<span class="badge b-grape">${ico('star')} ${esc(l)}</span>`).join('')}
             </div>` : ''}
-            <div class="tp-bio">${t.bio ? `<b style="display:block;margin-bottom:4px">💬 Tentang Saya</b>${esc(t.bio)}` : '<span class="muted">Guru ini belum menulis bio.</span>'}</div>
+            <div class="tp-bio">${t.bio ? `<b style="display:block;margin-bottom:4px">${ico('chat')} Tentang Saya</b>${esc(t.bio)}` : '<span class="muted">Guru ini belum menulis bio.</span>'}</div>
           </div>
         </div>`;
     }).catch(() => notFound('Gagal memuat profil. Periksa koneksi Anda.'));

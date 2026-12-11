@@ -1,9 +1,9 @@
 // Utilitas bersama halaman admin & siswa
-// Ikon untuk nama keterampilan yang umum; selain itu pakai ⭐. Warna bergilir sesuai urutan.
+// Ikon (lihat icons.js) untuk nama keterampilan yang umum; selain itu pakai bintang. Warna bergilir sesuai urutan.
 const SKILL_ICONS = {
-  listening: '🎧', speaking: '🗣️', reading: '📖', writing: '✍️', grammar: '🧩', vocabulary: '💬',
-  pronunciation: '🔊', conversation: '💭', spelling: '🔤', comprehension: '🧠', attitude: '😊',
-  participation: '🙋', homework: '📝', presentation: '🎤', phonics: '🔡', test: '🧪', exam: '🧪', quiz: '❓',
+  listening: 'headphones', speaking: 'speak', reading: 'bookopen', writing: 'pen', grammar: 'puzzle', vocabulary: 'chat',
+  pronunciation: 'speaker', conversation: 'thought', spelling: 'letters', comprehension: 'brain', attitude: 'smile',
+  participation: 'hand', homework: 'note', presentation: 'mic', phonics: 'letters', test: 'flask', exam: 'flask', quiz: 'question',
 };
 const SKILL_COLORS = [
   ['#3d7bfd', '#eaf1ff'], ['#ff6f6f', '#ffeded'], ['#20c39a', '#e3f8f2'], ['#8c6cf2', '#f0ebff'],
@@ -11,9 +11,9 @@ const SKILL_COLORS = [
 ];
 function skillMeta(name, i) {
   const key = String(name || '').trim().toLowerCase();
-  const icon = SKILL_ICONS[key] || Object.entries(SKILL_ICONS).find(([k]) => key.includes(k))?.[1] || '⭐';
+  const iconName = SKILL_ICONS[key] || Object.entries(SKILL_ICONS).find(([k]) => key.includes(k))?.[1] || 'star';
   const [color, soft] = SKILL_COLORS[i % SKILL_COLORS.length];
-  return { icon, color, soft };
+  return { icon: ico(iconName, { color }), color, soft };
 }
 
 const AVATAR_COLORS = [
@@ -42,12 +42,57 @@ function average(skills) {
   return Math.round((vals.reduce((a, b) => a + b, 0) / vals.length) * 10) / 10;
 }
 
-function grade(avg) {
-  if (avg >= 90) return { letter: 'A', label: 'Excellent', cls: 'b-mint', color: '#20c39a' };
-  if (avg >= 80) return { letter: 'B', label: 'Very Good', cls: 'b-blue', color: '#3d7bfd' };
-  if (avg >= 70) return { letter: 'C', label: 'Good', cls: 'b-sun', color: '#e0a800' };
-  if (avg >= 60) return { letter: 'D', label: 'Fair', cls: 'b-orange', color: '#ff9a3d' };
-  return { letter: 'E', label: 'Needs Improvement', cls: 'b-coral', color: '#ff6f6f' };
+// ---------- Skala nilai (predikat) ----------
+// settings.gradeScales = { default: [{ letter, min, label }], rules: [{ field, value, scale }] }
+const DEFAULT_SCALE = [
+  { letter: 'A', min: 90, label: 'Excellent' }, { letter: 'B', min: 80, label: 'Very Good' },
+  { letter: 'C', min: 70, label: 'Good' }, { letter: 'D', min: 60, label: 'Fair' },
+  { letter: 'E', min: 0, label: 'Needs Improvement' },
+];
+// Warna predikat berdasarkan urutan (tertinggi = hijau, terendah = merah)
+const GRADE_STYLES = [['b-mint', '#20c39a'], ['b-blue', '#3d7bfd'], ['b-sun', '#e0a800'], ['b-orange', '#ff9a3d'], ['b-grape', '#8c6cf2']];
+let GRADE_CFG = null;
+function setGradeConfig(st) { GRADE_CFG = st?.gradeScales || null; }
+const sortScale = (sc) => [...sc].sort((a, b) => b.min - a.min);
+const studentFieldValue = (s, name) => {
+  const k = String(name).toLowerCase();
+  const f = (s?.fields || []).find((x) => String(x.name).toLowerCase() === k);
+  if (f) return f.value;
+  return k === 'level' ? s?.level : k === 'kelas' ? s?.className : '';
+};
+// Aturan skala yang berlaku untuk siswa (null = skala umum)
+function scaleRuleFor(student, cfg = GRADE_CFG) {
+  if (!student || !cfg?.rules?.length) return null;
+  return cfg.rules.find((r) => String(studentFieldValue(student, r.field) || '').trim().toLowerCase() === String(r.value).trim().toLowerCase()) || null;
+}
+function scaleFor(student, cfg = GRADE_CFG) {
+  const rule = scaleRuleFor(student, cfg);
+  return sortScale(rule ? rule.scale : cfg?.default?.length ? cfg.default : DEFAULT_SCALE);
+}
+function gradeStyle(i, n) { return i === n - 1 ? ['b-coral', '#ff6f6f'] : GRADE_STYLES[Math.min(i, GRADE_STYLES.length - 1)]; }
+// grade(rata2, siswa) -> { letter, label, cls, color, rank }
+function grade(avg, student, scale) {
+  const sc = scale ? sortScale(scale) : scaleFor(student);
+  let i = sc.findIndex((g) => avg >= g.min);
+  if (i < 0) i = sc.length - 1;
+  const [cls, color] = gradeStyle(i, sc.length);
+  return { letter: sc[i].letter, label: sc[i].label || '', cls, color, rank: i };
+}
+// Rentang tiap predikat: [{ g, range: '80–89' }]
+function scaleRanges(scale) {
+  const sc = sortScale(scale);
+  return sc.map((g, i) => {
+    const upper = i === 0 ? null : sc[i - 1].min;
+    const hi = upper === null ? null : (Number.isInteger(upper) ? upper - 1 : Math.round((upper - 0.1) * 10) / 10);
+    const range = i === 0 ? `≥ ${g.min}` : i === sc.length - 1 ? `< ${upper}` : `${g.min}–${hi}`;
+    return { g, range, style: gradeStyle(i, sc.length) };
+  });
+}
+function scaleLegendHtml(scale) {
+  return scaleRanges(scale).map(({ g, range, style }) => `<span class="badge ${style[0]}">${esc(g.letter)} ${range}${g.label ? ' ' + esc(g.label) : ''}</span>`).join('');
+}
+function scaleText(scale) {
+  return scaleRanges(scale).map(({ g, range }) => `${g.letter} ${range.replace('≥', '>=').replace('–', '-')}${g.label ? ' ' + g.label : ''}`).join(' | ');
 }
 
 function formatDate(d) {
@@ -57,10 +102,14 @@ function formatDate(d) {
   return dt.toLocaleDateString('id-ID', { day: 'numeric', month: 'long', year: 'numeric' });
 }
 
+// Pesan yang diakhiri ✅ / 🎉 otomatis tampil dengan ikon centang
 function toast(msg) {
   let t = document.querySelector('.toast');
   if (!t) { t = document.createElement('div'); t.className = 'toast'; document.body.appendChild(t); }
-  t.textContent = msg;
+  const text = String(msg ?? '');
+  const ok = /\s*(\u2705|\u{1F389})\s*$/u.test(text);
+  t.textContent = ok ? text.replace(/\s*(\u2705|\u{1F389})\s*$/u, '') : text;
+  if (ok) t.insertAdjacentHTML('afterbegin', ico('check', { color: '#3ee0b4' }) + ' ');
   t.classList.add('show');
   clearTimeout(t._h);
   t._h = setTimeout(() => t.classList.remove('show'), 2400);
@@ -77,14 +126,16 @@ function ring(avg, color) {
 // Render satu raport lengkap (dipakai halaman siswa & pratinjau admin)
 function renderReport(student, report, settings) {
   if (!report) {
-    return `<div class="card empty"><div class="e">📭</div><b>Belum ada raport</b><p class="small">Raport akan muncul setelah diisi oleh pengajar.</p></div>`;
+    return `<div class="card empty"><div class="e">${ico('inbox')}</div><b>Belum ada raport</b><p class="small">Raport akan muncul setelah diisi oleh pengajar.</p></div>`;
   }
+  setGradeConfig(settings);
+  const scale = scaleFor(student);
   const avg = average(report.skills);
-  const g = grade(avg);
+  const g = grade(avg, null, scale);
   const skills = (report.skills || []).map((sk, i) => {
     const s = { ...skillMeta(sk.name, i), label: esc(sk.name) };
     const v = Number(sk.score) || 0;
-    const sg = grade(v);
+    const sg = grade(v, null, scale);
     return `<div class="skill">
       <div class="top">
         <div class="name"><span class="ic" style="background:${s.soft}">${s.icon}</span>${s.label}</div>
@@ -107,7 +158,7 @@ function renderReport(student, report, settings) {
         <div>
           <div class="small muted" style="font-weight:600">Nilai Akhir</div>
           <div style="font-size:20px;font-weight:800;margin:2px 0 6px">${g.label}</div>
-          <span class="badge b-grape">📅 ${esc(report.period)}</span>
+          <span class="badge b-grape">${ico('calendar')} ${esc(report.period)}</span>
         </div>
       </div>
       <div class="card mini-stat">
@@ -122,15 +173,12 @@ function renderReport(student, report, settings) {
       </div>
     </div>
     <div class="card">
-      <div class="card-head"><h2>📊 Nilai Keterampilan</h2><span class="small muted">Diterbitkan ${formatDate(report.date)}</span></div>
+      <div class="card-head"><h2>${ico('chart')} Nilai Keterampilan</h2><span class="small muted">Diterbitkan ${formatDate(report.date)}</span></div>
       <div class="skills">${skills}</div>
-      <div class="legend">
-        <span class="badge b-mint">A ≥ 90 Excellent</span><span class="badge b-blue">B 80–89 Very Good</span>
-        <span class="badge b-sun">C 70–79 Good</span><span class="badge b-orange">D 60–69 Fair</span><span class="badge b-coral">E &lt; 60</span>
-      </div>
+      <div class="legend">${scaleLegendHtml(scale)}</div>
     </div>
     <div class="notes">
-      <h3>💡 Catatan Pengajar</h3>
+      <h3>${ico('bulb')} Catatan Pengajar</h3>
       <p>${esc(report.notes || 'Tidak ada catatan.')}</p>
     </div>
     <div class="print-only sign">
@@ -145,7 +193,7 @@ function animateBars(root) {
   }));
 }
 
-// Tombol tampilkan/sembunyikan password (👁️) — berlaku untuk semua .pw-toggle di dalam root
+// Tombol tampilkan/sembunyikan password (ikon mata) — berlaku untuk semua .pw-toggle di dalam root
 function bindPasswordToggles(root = document) {
   root.querySelectorAll('.pw-toggle').forEach((b) => {
     if (b._bound) return; b._bound = true;
@@ -153,7 +201,7 @@ function bindPasswordToggles(root = document) {
       const input = b.parentElement.querySelector('input');
       const show = input.type === 'password';
       input.type = show ? 'text' : 'password';
-      b.textContent = show ? '🙈' : '👁️';
+      b.innerHTML = ico(show ? 'eyeoff' : 'eye');
     });
   });
 }
@@ -227,6 +275,7 @@ function applyBranding(st) {
     if (el.dataset.default === undefined) el.dataset.default = el.innerHTML;
     el.classList.toggle('has-img', !!src);
     el.innerHTML = src ? `<img src="${src}" alt="Logo ${esc(name)}">` : el.dataset.default;
+    if (!src && window.hydrateIcons) hydrateIcons(el);
   });
   if (src) {
     let icon = document.querySelector('link[rel="icon"]');

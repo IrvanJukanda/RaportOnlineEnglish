@@ -90,6 +90,7 @@ public/js/common.js  Fungsi bersama (render raport, predikat, dll.)
 public/js/admin.js   Logika admin & guru
 public/js/export-pdf.js  Pembuat PDF rekap / raport
 public/js/excel.js   Export / import Excel
+public/js/icons.js   Set ikon SVG flat berwarna (ico('nama'))
 storage.js           Penyimpanan: file lokal atau Supabase
 render.yaml          Pengaturan deploy Render (Blueprint)
 supabase/setup.sql   Pembuatan tabel di Supabase
