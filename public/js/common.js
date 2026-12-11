@@ -262,6 +262,56 @@ function resizeLogo(file, max = 256) {
   });
 }
 
+// ---------- Tanda tangan digital ----------
+// Hanya PNG/JPG. Diperkecil (lebar maks 600 px) di atas latar putih, disimpan sebagai PNG.
+function resizeSignature(file, max = 600) {
+  return new Promise((resolve, reject) => {
+    if (!/^image\/(png|jpeg)$/.test(file.type)) return reject(new Error('Tanda tangan harus berupa file PNG atau JPG.'));
+    if (file.size > 15 * 1024 * 1024) return reject(new Error('Ukuran gambar maksimal 15 MB.'));
+    const img = new Image();
+    const url = URL.createObjectURL(file);
+    img.onload = () => {
+      const k = Math.min(1, max / img.width, 300 / img.height);
+      const c = document.createElement('canvas');
+      c.width = Math.max(1, Math.round(img.width * k)); c.height = Math.max(1, Math.round(img.height * k));
+      const ctx = c.getContext('2d');
+      ctx.fillStyle = '#fff'; ctx.fillRect(0, 0, c.width, c.height);
+      ctx.drawImage(img, 0, 0, c.width, c.height);
+      URL.revokeObjectURL(url);
+      resolve(c.toDataURL('image/png'));
+    };
+    img.onerror = () => { URL.revokeObjectURL(url); reject(new Error('Gambar tidak bisa dibaca.')); };
+    img.src = url;
+  });
+}
+const uploadUrl = (name) => (name ? '/uploads/' + encodeURIComponent(name) : '');
+const SIGNATURE_NOTE = 'Wajib file <b>PNG atau JPG</b> dengan <b>latar belakang putih</b> polos. Tanda tangan dengan tinta hitam/biru di kertas putih, difoto atau di-scan lurus dan dipotong rapat. Tampil di kolom tanda tangan raport PDF.';
+// Kotak pratinjau + tombol upload/hapus tanda tangan. onChange(dataUrl | null)
+function signatureField(el, current, onChange) {
+  const box = el.querySelector('.sig-field');
+  const render = (src) => {
+    box.querySelector('.sig-preview').innerHTML = src ? `<img src="${src}" alt="Tanda tangan">` : `<span>${ico('pen')} Belum ada tanda tangan</span>`;
+    box.querySelector('.sig-del').classList.toggle('hidden', !src);
+    box.querySelector('.sig-pick-label').textContent = src ? 'Ganti Tanda Tangan' : 'Upload Tanda Tangan';
+  };
+  box.querySelector('.sig-file').addEventListener('change', async (e) => {
+    const file = e.target.files[0]; e.target.value = '';
+    if (!file) return;
+    try { const d = await resizeSignature(file); render(d); onChange(d); }
+    catch (err) { toast(err.message); }
+  });
+  box.querySelector('.sig-del').addEventListener('click', () => { render(''); onChange(null); });
+  render(current);
+}
+const signatureFieldHtml = (label) => `<div class="field sig-field"><label>${label}</label>
+  <div class="sig-preview"></div>
+  <div class="btns" style="display:flex;gap:8px;flex-wrap:wrap;margin-top:8px">
+    <label class="btn btn-ghost btn-sm file-btn">${ico('upload')} <span class="sig-pick-label">Upload Tanda Tangan</span><input type="file" class="sig-file" accept="image/png,image/jpeg" hidden></label>
+    <button type="button" class="btn btn-ghost btn-sm sig-del hidden">${ico('trash')} Hapus</button>
+  </div>
+  <div class="sig-note">${ico('warning')}<span>${SIGNATURE_NOTE}</span></div>
+</div>`;
+
 const logoUrl = (st) => (st?.logo ? '/uploads/' + encodeURIComponent(st.logo) : '');
 
 // Pasang nama + logo lembaga di header, kartu login (data-hero-logo), dan ikon tab browser

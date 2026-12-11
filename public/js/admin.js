@@ -872,6 +872,7 @@ function gradeScaleModal() {
 // ---------- Settings (admin) ----------
 function settingsModal() {
   let logo; // undefined = tidak berubah, null = hapus, string = logo baru (data URL)
+  let hmSig; // tanda tangan kepala: undefined = tidak berubah, null = hapus, string = baru
   const preview = (src) => src
     ? `<div class="logo-preview has-img"><img src="${src}" alt="Logo"></div>`
     : ('<div class="logo-preview">' + ico('book') + '</div>');
@@ -892,6 +893,7 @@ function settingsModal() {
       <div class="field"><label>Nama Lembaga Kursus</label><input class="input" name="schoolName" value="${esc(settings.schoolName)}"></div>
       <div class="field"><label>Alamat</label><input class="input" name="address" value="${esc(settings.address)}"></div>
       <div class="field"><label>Nama Kepala / Direktur</label><input class="input" name="headmaster" value="${esc(settings.headmaster)}"></div>
+      ${signatureFieldHtml('Tanda Tangan Kepala / Direktur')}
       <p class="small muted">Informasi ini tampil di kop raport saat dicetak.</p>
     </form>`,
     foot: `<button class="btn btn-ghost" data-close>Batal</button><button class="btn" id="saveSt">Simpan</button>`,
@@ -905,6 +907,7 @@ function settingsModal() {
           $('#logoDel', el).classList.remove('hidden');
         } catch (err) { formError(el, err.message); }
       });
+      signatureField(el, uploadUrl(settings.headmasterSignature), (v) => { hmSig = v; });
       $('#logoDel', el).addEventListener('click', () => {
         logo = null;
         $('#logoPrev', el).innerHTML = preview('');
@@ -914,6 +917,7 @@ function settingsModal() {
         e.target.disabled = true;
         try {
           if (logo !== undefined) await api('/logo', 'PUT', { logo });
+          if (hmSig !== undefined) await api('/headmaster-signature', 'PUT', { signature: hmSig });
           await api('/settings', 'PUT', Object.fromEntries(new FormData($('#stForm', el))));
           toast('Pengaturan disimpan ✅'); close(); await load();
         } catch (err) { formError(el, err.message); e.target.disabled = false; }
@@ -958,6 +962,7 @@ function adminPasswordModal() {
 // ---------- Edit profil guru ----------
 function profileModal() {
   let photo; // undefined = tidak berubah, null = hapus, string = foto baru (data URL)
+  let signature; // tanda tangan: undefined = tidak berubah, null = hapus, string = baru
   openModal({
     title: (ico('user') + ' Edit Profil'),
     body: `<form id="pForm">
@@ -976,6 +981,7 @@ function profileModal() {
       <div class="field"><label>Nama Tampilan *</label><input class="input" name="name" required maxlength="100" value="${esc(me.name)}" placeholder="Mr. / Ms. ..."></div>
       <div class="field"><label>Bio</label><textarea class="input" name="bio" maxlength="500" rows="4" placeholder="Ceritakan sedikit tentang Anda: pengalaman mengajar, keahlian, hobi...">${esc(me.bio)}</textarea></div>
       <div class="count-hint"><span id="bioCount">0</span>/500</div>
+      ${signatureFieldHtml('Tanda Tangan Digital')}
       <details class="pw-section">
         <summary>${ico('lock')} Ganti Password (opsional)</summary>
         <div class="field"><label>Password Lama</label>
@@ -990,6 +996,7 @@ function profileModal() {
       const f = $('#pForm', el);
       const bio = f.elements.bio, count = () => { $('#bioCount', el).textContent = bio.value.length; };
       bio.addEventListener('input', count); count();
+      signatureField(el, uploadUrl(me.signature), (v) => { signature = v; });
       const preview = (src) => {
         $('#pAvatar', el).innerHTML = src
           ? `<img class="avatar avatar-img" src="${src}" alt="" style="width:96px;height:96px">`
@@ -1009,6 +1016,7 @@ function profileModal() {
         if (fd.newPassword && !fd.currentPassword) return formError(el, 'Isi password lama untuk mengganti password.');
         const body = { name: fd.name, bio: fd.bio, currentPassword: fd.currentPassword, newPassword: fd.newPassword };
         if (photo !== undefined) body.photo = photo;
+        if (signature !== undefined) body.signature = signature;
         $('#saveP', el).disabled = true;
         try {
           await api('/profile', 'PUT', body);

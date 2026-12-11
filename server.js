@@ -253,7 +253,7 @@ function reportError(r) {
 const staffStudent = (s) => ({ ...publicStudent(s), password: s.passwordView || '' });
 function publicStudent({ passwordHash, passwordView, ...rest }) {
   const t = rest.teacherId && db.teachers.find((x) => x.id === rest.teacherId);
-  return t ? { ...rest, teacher: t.name, teacherPhoto: t.photo || '' } : { ...rest, teacherId: '', teacherPhoto: '' };
+  return t ? { ...rest, teacher: t.name, teacherPhoto: t.photo || '', teacherSignature: t.signature || '' } : { ...rest, teacherId: '', teacherPhoto: '', teacherSignature: '' };
 }
 const publicTeacher = ({ passwordHash, ...rest }) => rest;
 
@@ -392,6 +392,11 @@ async function savePhoto(dataUrl, ownerId) {
   photoCache.set(name, { buf, mime: PHOTO_MIME[ext] });
   return name;
 }
+// Tanda tangan hanya PNG atau JPG
+function saveSignature(dataUrl, ownerId) {
+  if (!/^data:image\/(png|jpeg);/.test(String(dataUrl || ''))) throw new Error('Tanda tangan harus berupa file PNG atau JPG.');
+  return savePhoto(dataUrl, ownerId);
+}
 const PHOTO_NAME = /^[a-f0-9]+-[a-f0-9]+\.(jpg|png|webp)$/;
 function removePhoto(name) {
   if (!name || !PHOTO_NAME.test(name)) return;
@@ -424,7 +429,8 @@ async function api(req, res, url) {
   const m = req.method;
   const ip = clientIp(req);
 
-  if (p === '/api/settings' && m === 'GET') return send(res, 200, db.settings);
+  // Halaman publik (login) tidak perlu file tanda tangan kepala
+  if (p === '/api/settings' && m === 'GET') { const { headmasterSignature, ...pub } = db.settings; return send(res, 200, pub); }
 
   // Cek kesehatan untuk uptime monitor. ?db=1 juga menyentuh database (agar Supabase tidak auto-pause)
   if (p === '/api/health' && m === 'GET') {
@@ -486,7 +492,7 @@ async function api(req, res, url) {
   }
   const meInfo = () => {
     const t = me.role === 'guru' && db.teachers.find((x) => x.id === me.userId);
-    return t ? { role: 'guru', id: t.id, name: t.name, username: t.username, bio: t.bio || '', photo: t.photo || '' } : { role: me.role, name: me.name };
+    return t ? { role: 'guru', id: t.id, name: t.name, username: t.username, bio: t.bio || '', photo: t.photo || '', signature: t.signature || '' } : { role: me.role, name: me.name };
   };
   if (p === '/api/admin/me' && m === 'GET') return send(res, 200, meInfo());
 
@@ -515,7 +521,12 @@ async function api(req, res, url) {
     if (b.photo === null) photo = '';
     else if (typeof b.photo === 'string' && b.photo.startsWith('data:')) photo = await savePhoto(b.photo, t.id);
     if (photo !== t.photo) removePhoto(t.photo);
-    Object.assign(t, { name, bio, photo });
+    // Tanda tangan digital: data URL PNG/JPG baru, atau null = hapus
+    let signature = t.signature || '';
+    if (b.signature === null) signature = '';
+    else if (typeof b.signature === 'string' && b.signature.startsWith('data:')) signature = await saveSignature(b.signature, t.id);
+    if (signature !== (t.signature || '')) removePhoto(t.signature);
+    Object.assign(t, { name, bio, photo, signature });
     if (newPw) t.passwordHash = hashPassword(newPw);
     // Nama guru tercatat juga di data siswa & sesi aktif
     db.students.forEach((s) => { if (s.teacherId === t.id) s.teacher = name; });
@@ -541,6 +552,18 @@ async function api(req, res, url) {
     if (b.logo === null) logo = '';
     else if (typeof b.logo === 'string' && b.logo.startsWith('data:')) logo = await savePhoto(b.logo, 'ff');
     if (logo !== old) { db.settings.logo = logo; await saveDb(); removePhoto(old); }
+    return send(res, 200, db.settings);
+  }
+
+  // ----- Tanda tangan kepala / direktur (admin saja). signature: data URL, atau null = hapus -----
+  if (p === '/api/admin/headmaster-signature' && m === 'PUT') {
+    if (!isAdmin) return adminOnly();
+    const b = await readBody(req);
+    const old = db.settings.headmasterSignature || '';
+    let sig = old;
+    if (b.signature === null) sig = '';
+    else if (typeof b.signature === 'string' && b.signature.startsWith('data:')) sig = await saveSignature(b.signature, 'fe');
+    if (sig !== old) { db.settings.headmasterSignature = sig; await saveDb(); removePhoto(old); }
     return send(res, 200, db.settings);
   }
 
@@ -626,7 +649,7 @@ async function api(req, res, url) {
     }
     if (m === 'DELETE') {
       db.teachers = db.teachers.filter((x) => x.id !== t.id);
-      removePhoto(t.photo);
+      removePhoto(t.photo); removePhoto(t.signature);
       // Siswa tetap menyimpan nama guru sebagai teks, tetapi tidak lagi terhubung ke profil
       db.students.forEach((s) => { if (s.teacherId === t.id) s.teacherId = ''; });
       await saveDb();

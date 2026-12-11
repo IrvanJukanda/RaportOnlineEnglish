@@ -109,6 +109,7 @@ function exportModal() {
           await loadPdfLogo();
           const o = opts();
           const { rows } = collectRows(o);
+          if (o.type === 'each') await loadPdfSignatures(rows.map((x) => x.s));
           if (o.type === 'each' && !rows.some((x) => x.r)) throw new Error('Tidak ada raport untuk filter ini.');
           if (!rows.length) throw new Error('Tidak ada siswa untuk filter ini.');
           o.type === 'each' ? buildEachPdf(rows, o) : buildRecapPdf(rows, o);
@@ -145,17 +146,25 @@ function collectRows({ period, className, level, q }) {
 // Logo lembaga untuk kop PDF: { data: PNG data URL, w, h } atau null jika tidak ada logo
 let pdfLogo = null;
 async function loadPdfLogo() {
-  pdfLogo = null;
-  const src = logoUrl(settings);
-  if (!src) return;
+  pdfLogo = await loadPdfImage(logoUrl(settings));
+}
+// Gambar tanda tangan (guru & kepala) yang dipakai di PDF: url -> { data, type, w, h }
+const pdfSigs = new Map();
+async function loadPdfSignatures(studentList) {
+  pdfSigs.clear();
+  const urls = new Set([uploadUrl(settings.headmasterSignature), ...studentList.map((s) => uploadUrl(s.teacherSignature))].filter(Boolean));
+  await Promise.all([...urls].map(async (u) => { const img = await loadPdfImage(u); if (img) pdfSigs.set(u, img); }));
+}
+async function loadPdfImage(src) {
+  if (!src) return null;
   try {
     // Logo disimpan sebagai PNG: ukuran dibaca dari header file, tanpa perlu menggambar ulang
     const res = await fetch(src, { signal: AbortSignal.timeout(10000) });
-    if (!res.ok) return;
+    if (!res.ok) return null;
     const buf = new Uint8Array(await res.arrayBuffer());
     const isPng = buf[0] === 0x89 && buf[1] === 0x50 && buf[2] === 0x4e && buf[3] === 0x47;
     const isJpg = buf[0] === 0xff && buf[1] === 0xd8;
-    if (!isPng && !isJpg) return; // format lain tidak didukung jsPDF: PDF dibuat tanpa logo
+    if (!isPng && !isJpg) return null; // format lain tidak didukung jsPDF: PDF dibuat tanpa logo
     let bin = '';
     for (let k = 0; k < buf.length; k += 0x8000) bin += String.fromCharCode.apply(null, buf.subarray(k, k + 0x8000));
     const data = `data:image/${isPng ? 'png' : 'jpeg'};base64,` + btoa(bin);
@@ -166,8 +175,8 @@ async function loadPdfLogo() {
     } else {
       ({ width: w, height: h } = window.jspdf.jsPDF.API.getImageProperties(data));
     }
-    if (w > 0 && h > 0) pdfLogo = { data, type: isPng ? 'PNG' : 'JPEG', w, h };
-  } catch { pdfLogo = null; } // logo gagal dimuat: PDF tetap dibuat tanpa logo
+    return w > 0 && h > 0 ? { data, type: isPng ? 'PNG' : 'JPEG', w, h } : null;
+  } catch { return null; } // gambar gagal dimuat: PDF tetap dibuat tanpa gambar
 }
 
 function pdfHeader(doc, title, subtitle) {
@@ -358,8 +367,15 @@ function drawReportPage(doc, s, r) {
     const h = doc.internal.pageSize.getHeight();
     y = Math.min(Math.max(y, 0), h - 45);
     doc.setFontSize(9.5); doc.setTextColor(...INK);
-    [[W * 0.27, 'Teacher', s.teacher], [W * 0.73, 'Headmaster', settings.headmaster]].forEach(([x, role, name]) => {
+    [[W * 0.27, 'Teacher', s.teacher, s.teacherSignature], [W * 0.73, 'Headmaster', settings.headmaster, settings.headmasterSignature]].forEach(([x, role, name, sigFile]) => {
       doc.setFont('helvetica', 'normal'); doc.text(role, x, y, { align: 'center' });
+      // Gambar tanda tangan di atas garis: maks 52 x 18 mm, proporsi tetap
+      const sig = pdfSigs.get(uploadUrl(sigFile));
+      if (sig) {
+        const k = Math.min(52 / sig.w, 18 / sig.h);
+        const sw = sig.w * k, sh = sig.h * k;
+        doc.addImage(sig.data, sig.type, x - sw / 2, y + 21.5 - sh, sw, sh);
+      }
       doc.line(x - 28, y + 22, x + 28, y + 22);
       doc.setFont('helvetica', 'bold'); doc.text(pdfText(name || ''), x, y + 27, { align: 'center' });
     });
@@ -369,6 +385,7 @@ function drawReportPage(doc, s, r) {
 async function downloadStudentReportPdf(student, report) {
   await loadPdfLib();
   await loadPdfLogo();
+  await loadPdfSignatures([student]);
   const doc = new window.jspdf.jsPDF({ orientation: 'portrait', unit: 'mm', format: 'a4' });
   drawReportPage(doc, student, report);
   pdfFooter(doc);
